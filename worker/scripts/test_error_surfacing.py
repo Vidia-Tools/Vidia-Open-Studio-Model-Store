@@ -20,6 +20,7 @@ No GPU, no ComfyUI, no network required.
 
 import os
 import sys
+from pathlib import Path
 import tempfile
 
 SRC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src")
@@ -30,6 +31,7 @@ os.environ.setdefault("VIDIA_MODE", "local")
 os.environ.setdefault("COMFY_POLLING_INTERVAL_MS", "10")
 os.environ.setdefault("COMFY_POLLING_MAX_RETRIES", "200")
 
+from model_assets import ModelAssets, _connected_to_outputs  # noqa: E402
 from comfy_support import ProgressTracker  # noqa: E402
 from pipeline import runner  # noqa: E402
 
@@ -269,11 +271,40 @@ def test_fallback_skips_when_prefix_unset():
     print("OK: _fallback_notify_video_ready skips all network when prefix unset")
 
 
+def test_outpaint_quality_gate_only_connects_resize_when_false():
+    workflow = Path(__file__).resolve().parents[2] / "workflows" / "outpaint.json"
+    with tempfile.TemporaryDirectory() as root:
+        store = ModelAssets({"version": 1, "files": [{
+            "path": "checkpoints/fixture.safetensors", "key": "fixture", "size": 1, "sha256": "a" * 64,
+        }]}, root, None, "fixture")
+        for quality in (9, 10, 11, 50):
+            graph, info = runner.loader.load_stage(
+                workflow, "outpaint", "fixture", {"quality": quality},
+                {"in_style_ref": "/tmp/input.png"}, prev_output="/tmp/source.mp4",
+            )
+            runner._neutralize_cloud_branch(graph, "outpaint")
+            connected = _connected_to_outputs(graph, {"SaveImage"})
+            branch = connected["52"]["inputs"]
+            assert info["output_node"] == "68"
+            assert connected["50"]["inputs"]["keep_proportion"] == "stretch"
+            if quality <= 10:
+                assert branch["cond"] is False
+                assert branch["tt_value"] == branch["ff_value"]
+                assert set(connected) == {"1", "2", "50", "52", "67", "68"}
+                assert store.required(connected) == []
+            else:
+                assert branch["cond"] == ["62", 0]
+                assert branch["tt_value"] == ["48", 0]
+                assert {"13", "14", "15", "16", "25"}.issubset(connected)
+    print("OK: known false Outpaint quality gate selects the unchanged resize path")
+
+
 def main():
     test_text_stage_raises_on_tracker_execution_error()
     test_text_stage_raises_on_history_error_status()
     test_text_stage_timeout()
     test_neutralize_cloud_branch_cond_false()
+    test_outpaint_quality_gate_only_connects_resize_when_false()
     test_normal_stage_raises_on_history_error_status()
     test_stall_error_includes_comfy_log_tail()
     test_ws_binary_message_counts_as_activity()

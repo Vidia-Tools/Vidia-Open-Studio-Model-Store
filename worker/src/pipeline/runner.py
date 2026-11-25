@@ -342,7 +342,26 @@ def _stall_diagnostics(prompt_id):
         + "; ".join(parts))
 
 
-def _neutralize_cloud_branch(graph):
+def _outpaint_comparison_is_false(graph, condition):
+    """Recognize a false constant comparison on the Outpaint AND gate."""
+    def linked_inputs(link, class_type):
+        if not isinstance(link, list) or len(link) != 2 or not isinstance(link[0], str) or link[1] != 0:
+            return {}
+        node = graph.get(link[0], {})
+        return node.get("inputs", {}) if node.get("class_type") == class_type else {}
+
+    gate = linked_inputs(condition, "LogicGateAnd")
+    for widget in ("input1", "input2"):
+        compare = linked_inputs(gate.get(widget), "easy compare")
+        if compare.get("comparison") == "a > b":
+            a = linked_inputs(compare.get("a"), "easy int").get("value")
+            b = linked_inputs(compare.get("b"), "easy int").get("value")
+            if type(a) is int and type(b) is int and a <= b:
+                return True
+    return False
+
+
+def _neutralize_cloud_branch(graph, stage_name=None):
     """Make eager ImpactConditionalBranch evaluation harmless when cond is False.
 
     Impact Pack's ImpactConditionalBranch is documented as lazy, but if the
@@ -356,13 +375,16 @@ def _neutralize_cloud_branch(graph):
     Scope chosen: GENERIC. Any ImpactConditionalBranch whose cond widget is False
     after param injection gets tt_value = ff_value. No hardcoded node ids; the
     loader's {use_cloud_llm} (and sibling cond-toggle) title tags drive injection,
-    and this function only acts on the resulting cond value.
+    and this function acts on the resulting cond value. For Outpaint, a false
+    literal comparison on its AND gate also establishes the resize-only path.
     """
     for node in graph.values():
         if node.get("class_type") != "ImpactConditionalBranch":
             continue
         inputs = node.get("inputs", {})
-        if inputs.get("cond") is False:
+        condition = inputs.get("cond")
+        if condition is False or (stage_name == "outpaint" and _outpaint_comparison_is_false(graph, condition)):
+            inputs["cond"] = False
             inputs["tt_value"] = inputs.get("ff_value")
     return graph
 
@@ -615,7 +637,7 @@ def run_pipeline(generation_id, user_id, params, relay, progress, run_type="full
                 stage["path"], name, generation_id, params, file_paths,
                 prev_output=prev_output, text_output_dir=text_dir,
                 final=stage["final"], frame_cap=stage_frame_cap)
-            _neutralize_cloud_branch(graph)
+            _neutralize_cloud_branch(graph, name)
 
             stage_relay = StageRelay(relay, name, index + 1, total)
             stage_relay.send_progress("stage_start", {"status": "started"})
