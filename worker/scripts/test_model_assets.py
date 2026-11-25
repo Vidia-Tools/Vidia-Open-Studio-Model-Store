@@ -92,6 +92,36 @@ class ModelAssetsTests(unittest.TestCase):
                 store.prepare(graph, lambda *_: None)
             self.assertEqual(list((Path(root) / "checkpoints").iterdir()), [])
 
+    def test_missing_connected_custom_model_inputs_fail_preflight(self):
+        cases = (
+            ("IPAdapterModelLoader", "ipadapter_file", "adapter.safetensors"),
+            ("INPAINT_LoadFooocusInpaint", "head", "head.pth"),
+            ("INPAINT_LoadFooocusInpaint", "patch", "inpaint.fooocus.patch"),
+        )
+        with tempfile.TemporaryDirectory() as root:
+            store = self.store(root, None)
+            for class_type, field, name in cases:
+                with self.subTest(field=field):
+                    graph = {
+                        "1": {"class_type": class_type, "inputs": {field: name}},
+                        "2": {"class_type": "Save", "inputs": {"image": ["1", 0]}},
+                    }
+                    with self.assertRaisesRegex(ModelPreparationError, rf"{class_type}\.{field}"):
+                        store.required(_connected_to_outputs(graph, {"Save"}))
+
+    def test_custom_model_patch_can_resolve_from_manifest(self):
+        with tempfile.TemporaryDirectory() as root:
+            name = "inpaint.fooocus.patch"
+            path = "inpaint/" + name
+            store = ModelAssets({"version": 1, "files": [{
+                "path": path, "key": "patch", "size": 1, "sha256": "a" * 64,
+            }]}, root, None, "fixture")
+            graph = {"1": {"class_type": "INPAINT_LoadFooocusInpaint", "inputs": {"patch": name}}}
+            self.assertEqual([item["path"] for item in store.required(graph)], [path])
+            graph["1"]["class_type"] = "OtherNode"
+            graph["1"]["inputs"]["patch"] = "unrelated.patch"
+            self.assertEqual(store.required(graph), [])
+
     def test_local_models_do_not_require_storage(self):
         with patch.dict("os.environ", {}, clear=True), patch.object(ModelAssets, "from_env") as from_env:
             prepare_models(self.graph, None, None)

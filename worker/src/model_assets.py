@@ -13,6 +13,11 @@ from urllib.parse import urlsplit
 
 
 _EXTENSIONS = {".safetensors", ".ckpt", ".gguf", ".pt", ".pth", ".onnx", ".bin", ".pkl", ".model"}
+_CUSTOM_MODEL_WIDGETS = {
+    ("IPAdapterModelLoader", "ipadapter_file"): _EXTENSIONS,
+    ("INPAINT_LoadFooocusInpaint", "head"): _EXTENSIONS,
+    ("INPAINT_LoadFooocusInpaint", "patch"): {".patch"},
+}
 _BLOCK = 8 * 1024 * 1024
 
 
@@ -87,9 +92,13 @@ class ModelAssets:
                     if len(matches) != 1:
                         raise ModelPreparationError(f"Ambiguous model reference in {class_type}.{field}")
                     selected.update(matches)
-                elif (("model" in field or field.rstrip("0123456789") in {
+                    continue
+                extensions = _CUSTOM_MODEL_WIDGETS.get((class_type, field))
+                if extensions is None and ("model" in field or field.rstrip("0123456789") in {
                     "ckpt_name", "unet_name", "lora_name", "vae_name", "clip_name", "control_net_name"
-                }) and PurePosixPath(ref).suffix.lower() in _EXTENSIONS and "://" not in ref):
+                }):
+                    extensions = _EXTENSIONS
+                if extensions and PurePosixPath(ref).suffix.lower() in extensions and "://" not in ref:
                     raise ModelPreparationError(f"Missing model manifest entry for {class_type}.{field}")
         return [self.entries[name] for name in sorted(selected)]
 
