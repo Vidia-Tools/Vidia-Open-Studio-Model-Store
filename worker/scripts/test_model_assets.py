@@ -154,6 +154,7 @@ class ModelAssetsTests(unittest.TestCase):
             ("IPAdapterModelLoader", "ipadapter_file", "adapter.safetensors"),
             ("INPAINT_LoadFooocusInpaint", "head", "head.pth"),
             ("INPAINT_LoadFooocusInpaint", "patch", "inpaint.fooocus.patch"),
+            ("LTXAVTextEncoderLoader", "text_encoder", "gemma_3_12B_it_fp8_scaled.safetensors"),
         )
         with tempfile.TemporaryDirectory() as root:
             store = self.store(root, None)

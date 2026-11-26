@@ -18,6 +18,7 @@ _CUSTOM_MODEL_WIDGETS = {
     ("IPAdapterModelLoader", "ipadapter_file"): _EXTENSIONS,
     ("INPAINT_LoadFooocusInpaint", "head"): _EXTENSIONS,
     ("INPAINT_LoadFooocusInpaint", "patch"): {".patch"},
+    ("LTXAVTextEncoderLoader", "text_encoder"): _EXTENSIONS,
 }
 _BLOCK = 8 * 1024 * 1024
 

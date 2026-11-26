@@ -43,9 +43,9 @@
     {"name": "comfyui-get-meta", "repo_url": "https://github.com/shinich39/comfyui-get-meta", "commit": "5cad972c02bf306d14004b97ef35e9832cb33375"},
     {"name": "comfyui-videohelpersuite-custom", "repo_url": "https://github.com/Kosinkadink/ComfyUI-VideoHelperSuite", "commit": "1355e8c69fd658d25d61983da44a6cf4daf02d46", "note": "start.sh applies patches/vhs-vidia-download.patch (Vidia import-CDN downloader); base commit verified byte-equal to the live pod aside from that patch"},
     {"name": "joycaption_comfyui", "repo_url": "https://github.com/fpgaminer/joycaption_comfyui", "commit": "1ef4c8cd817f0c2386e6b188721f1fecf79121ae"},
-    {"name": "ComfyUI-SCAIL2", "repo_url": "TODO", "commit": "main", "note": "provides WanSCAILInfinity, SCAIL2ColoredMask, SAM3_VideoTrack nodes for body_replace; source repo unknown, owner to confirm"},
-    {"name": "ComfyUI-LTXVideo", "repo_url": "https://github.com/Lightricks/ComfyUI-LTXVideo", "commit": "TODO", "note": "provides LTXV nodes for generate_ltx: LTXVConditioning, LTXAddVideoICLoRAGuide, LTXICLoRALoaderModelOnly, LTXVTiledVAEDecode, LTXVImgToVideoConditionOnly, LTXVAddGuide, LTXAVTextEncoderLoader"},
-    {"name": "ComfyUI-VideoDepthAnything", "repo_url": "TODO", "commit": "TODO", "note": "provides Video Depth Anything nodes for generate_ltx; source repo unknown, owner to confirm"},
+    {"name": "ComfyUI-SCAIL2", "repo_url": "https://github.com/collbroGTR/comfyui-scail2-infinity", "commit": "08dcf0d56979fc2238ce8c7716dad6cb7e9c9a89", "note": "Live source checkout for body_replace. Verify the required SCAIL2 and SAM3 node registrations in the worker build."},
+    {"name": "ComfyUI-LTXVideo", "repo_url": "https://github.com/Lightricks/ComfyUI-LTXVideo", "commit": "aceeae9635f6d493f2893ba3c411a1c36031788a", "note": "Live source checkout for the LTXV nodes in generate_ltx, including LTXAVTextEncoderLoader."},
+    {"name": "ComfyUI-VideoDepthAnything", "repo_url": "https://github.com/yuvraj108c/ComfyUI-Video-Depth-Anything", "commit": "a0db08e63d1ea571601c45cde4aaee0acdd0544d", "note": "Live source checkout for the Video Depth Anything nodes in generate_ltx."},
     {"name": "ComfyUI-ResizeImageMaskNode", "repo_url": "TODO", "commit": "TODO", "note": "provides ResizeImageMaskNode for generate_ltx; source repo unknown, owner to confirm"}
   ],
   "models": [
