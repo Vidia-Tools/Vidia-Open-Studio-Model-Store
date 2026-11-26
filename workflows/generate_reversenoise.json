@@ -99,7 +99,7 @@
     },
     "class_type": "LoraLoader",
     "_meta": {
-      "title": "Load SDXL Style LoRA {style_lora}"
+      "title": "Load SDXL Style LoRA {style_lora} {lora_strength}"
     }
   },
   "148": {
