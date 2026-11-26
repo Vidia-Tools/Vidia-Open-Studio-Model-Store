@@ -18,10 +18,12 @@ Run: python3 worker/scripts/test_error_surfacing.py
 No GPU, no ComfyUI, no network required.
 """
 
+import json
 import os
 import sys
 from pathlib import Path
 import tempfile
+from unittest.mock import patch
 
 SRC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src")
 sys.path.insert(0, SRC)
@@ -31,7 +33,7 @@ os.environ.setdefault("VIDIA_MODE", "local")
 os.environ.setdefault("COMFY_POLLING_INTERVAL_MS", "10")
 os.environ.setdefault("COMFY_POLLING_MAX_RETRIES", "200")
 
-from model_assets import ModelAssets, _connected_to_outputs  # noqa: E402
+from model_assets import ModelAssets  # noqa: E402
 from comfy_support import ProgressTracker  # noqa: E402
 from pipeline import runner  # noqa: E402
 
@@ -272,31 +274,53 @@ def test_fallback_skips_when_prefix_unset():
 
 
 def test_outpaint_quality_gate_only_connects_resize_when_false():
-    workflow = Path(__file__).resolve().parents[2] / "workflows" / "outpaint.json"
+    original = Path(__file__).resolve().parents[2] / "workflows" / "outpaint.json"
     with tempfile.TemporaryDirectory() as root:
+        workflow = Path(root) / "outpaint.json"
+        fixture = json.loads(original.read_text())
+        fixture["999"] = {
+            "class_type": "SaveImage",
+            "inputs": {"filename_prefix": "unrelated", "images": ["48", 0]},
+        }
+        workflow.write_text(json.dumps(fixture))
         store = ModelAssets({"version": 1, "files": [{
             "path": "checkpoints/fixture.safetensors", "key": "fixture", "size": 1, "sha256": "a" * 64,
         }]}, root, None, "fixture")
+        stages = [{"name": "outpaint", "path": workflow, "final": False, "output_slot": "in_style_ref"}]
+        files = {"in_style_ref": "/tmp/input.png", "in_video": "/tmp/source.mp4"}
+        history = {"prompt": {"outputs": {"68": {"images": [{"filename": "fitted.png"}]}}}}
         for quality in (9, 10, 11, 50):
-            graph, info = runner.loader.load_stage(
-                workflow, "outpaint", "fixture", {"quality": quality},
-                {"in_style_ref": "/tmp/input.png"}, prev_output="/tmp/source.mp4",
-            )
-            runner._neutralize_cloud_branch(graph, "outpaint")
-            connected = _connected_to_outputs(graph, {"SaveImage"})
-            branch = connected["52"]["inputs"]
-            assert info["output_node"] == "68"
-            assert connected["50"]["inputs"]["keep_proportion"] == "stretch"
+            generation_id = f"quality-{quality}"
+            with patch.multiple(runner, WORK_DIR=root, COMFY_LOG_PATH=os.path.join(root, "comfy.log")), \
+                    patch.object(runner, "load_manifest", return_value={}), \
+                    patch.object(runner, "active_stages", return_value=stages), \
+                    patch.object(runner, "download_files", side_effect=lambda *_: files.copy()), \
+                    patch.object(runner, "prepare_models") as prepare, \
+                    patch.object(runner, "queue_workflow", return_value={"prompt_id": "prompt"}) as submit, \
+                    patch.object(runner, "get_history", return_value=history):
+                result = runner.run_pipeline(
+                    generation_id, "user", {"quality": quality, "seed": 123}, _FakeRelay(), None,
+                )
+            assert result["state"]["outpaint"]["output"].endswith("/fitted.png")
+            submitted, = submit.call_args.args
+            assert prepare.call_args.args[0] is submitted
+            branch = submitted["52"]["inputs"]
+            assert submitted["50"]["inputs"]["keep_proportion"] == "stretch"
             if quality <= 10:
                 assert branch["cond"] is False
                 assert branch["tt_value"] == branch["ff_value"]
-                assert set(connected) == {"1", "2", "50", "52", "67", "68"}
-                assert store.required(connected) == []
+                assert set(submitted) == {"1", "2", "50", "52", "67", "68"}
+                assert store.required(submitted) == []
             else:
+                expected, _ = runner.loader.load_stage(
+                    workflow, "outpaint", generation_id, {"quality": quality, "seed": 123},
+                    files, prev_output="/tmp/source.mp4", text_output_dir=os.path.join(root, generation_id, "text"),
+                )
+                assert submitted == expected
+                assert "999" in submitted
                 assert branch["cond"] == ["62", 0]
                 assert branch["tt_value"] == ["48", 0]
-                assert {"13", "14", "15", "16", "25"}.issubset(connected)
-    print("OK: known false Outpaint quality gate selects the unchanged resize path")
+    print("OK: resize-only Outpaint submits just the resize graph and higher qualities submit the unchanged graph")
 
 
 def main():

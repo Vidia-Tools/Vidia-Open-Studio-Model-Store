@@ -17,7 +17,7 @@ from comfy_support import (
     queue_workflow,
 )
 from pipeline import loader
-from model_assets import ModelPreparationError, prepare_models
+from model_assets import ModelPreparationError, connected_to_output_nodes, prepare_models
 
 import requests
 
@@ -361,7 +361,7 @@ def _outpaint_comparison_is_false(graph, condition):
     return False
 
 
-def _neutralize_cloud_branch(graph, stage_name=None):
+def _neutralize_cloud_branch(graph, stage_name=None, output_node=None):
     """Make eager ImpactConditionalBranch evaluation harmless when cond is False.
 
     Impact Pack's ImpactConditionalBranch is documented as lazy, but if the
@@ -377,15 +377,22 @@ def _neutralize_cloud_branch(graph, stage_name=None):
     loader's {use_cloud_llm} (and sibling cond-toggle) title tags drive injection,
     and this function acts on the resulting cond value. For Outpaint, a false
     literal comparison on its AND gate also establishes the resize-only path.
+    Submit only its output-connected nodes so ComfyUI does not try to validate
+    custom node classes from the disconnected generative branch.
     """
+    resize_only = False
     for node in graph.values():
         if node.get("class_type") != "ImpactConditionalBranch":
             continue
         inputs = node.get("inputs", {})
         condition = inputs.get("cond")
-        if condition is False or (stage_name == "outpaint" and _outpaint_comparison_is_false(graph, condition)):
+        false_outpaint_gate = stage_name == "outpaint" and _outpaint_comparison_is_false(graph, condition)
+        if condition is False or false_outpaint_gate:
             inputs["cond"] = False
             inputs["tt_value"] = inputs.get("ff_value")
+            resize_only |= false_outpaint_gate
+    if resize_only and output_node in graph:
+        return connected_to_output_nodes(graph, [output_node])
     return graph
 
 
@@ -637,7 +644,7 @@ def run_pipeline(generation_id, user_id, params, relay, progress, run_type="full
                 stage["path"], name, generation_id, params, file_paths,
                 prev_output=prev_output, text_output_dir=text_dir,
                 final=stage["final"], frame_cap=stage_frame_cap)
-            _neutralize_cloud_branch(graph, name)
+            graph = _neutralize_cloud_branch(graph, name, info["output_node"])
 
             stage_relay = StageRelay(relay, name, index + 1, total)
             stage_relay.send_progress("stage_start", {"status": "started"})

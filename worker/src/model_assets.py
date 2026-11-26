@@ -211,10 +211,16 @@ def _comfy_output_types(host):
 
 
 def _connected_to_outputs(graph, output_types):
-    pending = [node_id for node_id, node in graph.items()
-               if isinstance(node, dict) and node.get("class_type") in output_types]
-    if not pending:
+    output_nodes = [node_id for node_id, node in graph.items()
+                    if isinstance(node, dict) and node.get("class_type") in output_types]
+    if not output_nodes:
         raise ModelPreparationError("Workflow has no installed output node")
+    return connected_to_output_nodes(graph, output_nodes)
+
+
+def connected_to_output_nodes(graph, output_nodes):
+    """Return the output nodes and their dependencies by node ID."""
+    pending = list(output_nodes)
     selected = {}
     while pending:
         node_id = pending.pop()
