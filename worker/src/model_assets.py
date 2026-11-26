@@ -15,6 +15,9 @@ from urllib.parse import urlsplit
 
 _EXTENSIONS = {".safetensors", ".ckpt", ".gguf", ".pt", ".pth", ".onnx", ".bin", ".pkl", ".model"}
 _CUSTOM_MODEL_WIDGETS = {
+    ("DWPreprocessor", "bbox_detector"): {".onnx", ".pt"},
+    ("DWPreprocessor", "pose_estimator"): {".onnx", ".pt"},
+    ("HyVideoLoraSelect", "lora"): _EXTENSIONS,
     ("IPAdapterModelLoader", "ipadapter_file"): _EXTENSIONS,
     ("INPAINT_LoadFooocusInpaint", "head"): _EXTENSIONS,
     ("INPAINT_LoadFooocusInpaint", "patch"): {".patch"},

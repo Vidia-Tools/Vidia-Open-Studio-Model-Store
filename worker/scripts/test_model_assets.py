@@ -230,6 +230,10 @@ class ModelAssetsTests(unittest.TestCase):
             ("INPAINT_LoadFooocusInpaint", "head", "head.pth"),
             ("INPAINT_LoadFooocusInpaint", "patch", "inpaint.fooocus.patch"),
             ("LTXAVTextEncoderLoader", "text_encoder", "gemma_3_12B_it_fp8_scaled.safetensors"),
+            ("DWPreprocessor", "bbox_detector", "yolox_l.onnx"),
+            ("DWPreprocessor", "pose_estimator", "dw-ll_ucoco_384_bs5.torchscript.pt"),
+            ("DWPreprocessor", "pose_estimator", "dw-ll_ucoco_384.onnx"),
+            ("HyVideoLoraSelect", "lora", "hunyuan_samusHunyuan.safetensors"),
         )
         with tempfile.TemporaryDirectory() as root:
             store = self.store(root, None)
@@ -241,6 +245,43 @@ class ModelAssetsTests(unittest.TestCase):
                     }
                     with self.assertRaisesRegex(ModelPreparationError, rf"{class_type}\.{field}"):
                         store.required(_connected_to_outputs(graph, {"Save"}))
+
+    def test_workflow_model_selectors_install_the_selected_b2_asset(self):
+        cases = (
+            ("DWPreprocessor", "bbox_detector", "annotator/yzd-v/DWPose/yolox_l.onnx"),
+            ("DWPreprocessor", "pose_estimator",
+             "annotator/hr16/DWPose-TorchScript-BatchSize5/dw-ll_ucoco_384_bs5.torchscript.pt"),
+            ("HyVideoLoraSelect", "lora", "loras/hunyuan_samusHunyuan.safetensors"),
+        )
+        sha = hashlib.sha256(self.payload).hexdigest()
+        for class_type, field, path in cases:
+            with self.subTest(path=path), tempfile.TemporaryDirectory() as root:
+                entry = {"path": path, "key": f"models/{sha}",
+                         "size": len(self.payload), "sha256": sha}
+                storage = Storage(self.payload)
+                store = self.configured_store(root, storage, [entry], "vidia/sha256")
+                graph = {"1": {"class_type": class_type, "inputs": {field: Path(path).name}}}
+
+                store.prepare(graph, lambda *_: None)
+                store.prepare(graph, lambda *_: None)
+
+                self.assertEqual(storage.keys, [f"vidia/sha256/{sha}"])
+                self.assertEqual((Path(root) / "models" / path).read_bytes(), self.payload)
+
+    def test_workflow_model_selectors_ignore_non_file_values(self):
+        graph = {
+            "1": {"class_type": "DWPreprocessor", "inputs": {
+                "bbox_detector": "None", "pose_estimator": ["3", 0],
+            }},
+            "2": {"class_type": "HyVideoLoraSelect", "inputs": {"lora": "none"}},
+            "3": {"class_type": "OtherNode", "inputs": {
+                "bbox_detector": "unused.onnx", "lora": "unused.safetensors",
+                "pose_estimator": "unused.pt",
+            }},
+        }
+        with tempfile.TemporaryDirectory() as root:
+            store = self.store(root, None)
+            self.assertEqual(store.required(graph), [])
 
     def test_custom_model_patch_can_resolve_from_manifest(self):
         with tempfile.TemporaryDirectory() as root:
