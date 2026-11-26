@@ -228,6 +228,12 @@ else
     log "  [SKIP] VideoHelperSuite not installed."
 fi
 
+# Load bundled workflow nodes without writing to the models or node volume.
+COMFY_WORKFLOW_NODE_ARGS=()
+if [ -r /opt/vidia-workflows/extra_model_paths.yaml ]; then
+    COMFY_WORKFLOW_NODE_ARGS=(--extra-model-paths-config /opt/vidia-workflows/extra_model_paths.yaml)
+fi
+
 # Start services based on the deployment mode
 if [ "$DEPLOYMENT_MODE" = "pod" ]; then
     # --- POD MODE ---
@@ -254,7 +260,7 @@ if [ "$DEPLOYMENT_MODE" = "pod" ]; then
     log "ComfyUI attention args: $COMFY_ATTENTION_ARGS"
     python3 $COMFY_PATH/main.py --listen 0.0.0.0 \
                   --port 3000 \
-                  $COMFY_ATTENTION_ARGS &
+                  "${COMFY_WORKFLOW_NODE_ARGS[@]}" $COMFY_ATTENTION_ARGS &
 
     log "Both services are running. Script will now wait."
     wait -n
@@ -264,7 +270,7 @@ elif [ "$DEPLOYMENT_MODE" = "serverless" ]; then
     log "Starting services for SERVERLESS mode..."
     COMFY_ATTENTION_ARGS="${COMFY_ATTENTION_ARGS:---force-fp16}"
     log "ComfyUI attention args: $COMFY_ATTENTION_ARGS"
-    python3 $COMFY_PATH/main.py --disable-auto-launch $COMFY_ATTENTION_ARGS --verbose > /tmp/comfy.log 2>&1 &
+    python3 $COMFY_PATH/main.py --disable-auto-launch "${COMFY_WORKFLOW_NODE_ARGS[@]}" $COMFY_ATTENTION_ARGS --verbose > /tmp/comfy.log 2>&1 &
     COMFY_PID=$!
 
     log "Waiting for ComfyUI to be ready (PID: $COMFY_PID)..."

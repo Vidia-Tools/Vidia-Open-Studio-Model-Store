@@ -3,6 +3,8 @@ ARG WORKER_IMAGE
 FROM ${WORKER_IMAGE}
 COPY worker/src/ /src/
 COPY workflows/ /workflows/
+COPY worker/vendor/vidia-workflow-nodes/ /opt/vidia-workflows/custom_nodes/vidia-workflow-nodes/
+COPY worker/vidia_workflow_node_paths.yaml /opt/vidia-workflows/extra_model_paths.yaml
 COPY --from=model_release nodes/ /opt/model-release/nodes/
 COPY --from=model_release manifest.json /opt/model-release/manifest.json
 RUN /usr/bin/python3 -m pip install --no-cache-dir huggingface-hub==0.36.0 \
