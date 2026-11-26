@@ -50,12 +50,13 @@ Other optional VITE_* switches are documented in the frontend section of
 
 ## 2. Backend (Cloudflare Worker)
 
-The Worker deploys git-connected from `backend/` (Workers Builds runs
-`npx wrangler deploy`). Alternatively `cd backend && wrangler deploy`.
+The Worker can be deployed from `backend/` with `npx wrangler deploy`.
+For Workers Builds, provide your deployment's configured `wrangler.toml`
+in the build checkout before running that command.
 
 ### wrangler.toml vars to edit
 
-Edit `backend/wrangler.toml` (see `backend/wrangler.toml.example`):
+Copy `backend/wrangler.toml.example` to `backend/wrangler.toml` and edit it:
 - `name`, `account_id`
 - `ALLOWED_ORIGINS` (comma-separated; include your Pages origins)
 - `ADMIN_EMAIL`, `APP_BASE_URL`, `EMAIL_FROM`
