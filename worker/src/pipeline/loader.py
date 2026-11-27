@@ -212,14 +212,18 @@ def load_stage(workflow_path, stage_name, generation_id, params, file_paths,
             base = inputs.get("output_file_path", text_output_dir or "")
             info["text_outputs"][name] = f"{base}/{prefix}_{name}.{ext}"
 
-        sdxl_style_lora = (node.get("class_type") == "LoraLoader"
-                           and "style_lora" in param_keys and "lora_strength" in param_keys)
+        tagged_style_lora = node.get("class_type") == "LoraLoader" and "style_lora" in param_keys
+        sdxl_style_lora = tagged_style_lora and "lora_strength" in param_keys
         node_params = params
-        if sdxl_style_lora and "style_lora" in params:
+        if tagged_style_lora and "style_lora" in params:
             style = params["style_lora"]
             if style is None or (isinstance(style, str) and not style.strip()):
                 # Comfy validates the selector even when both strengths are zero.
-                node_params = {**params, "style_lora": inputs["lora_name"], "lora_strength": 0}
+                if sdxl_style_lora:
+                    node_params = {**params, "style_lora": inputs["lora_name"], "lora_strength": 0}
+                elif (stage_name == "detailer"
+                      and inputs.get("strength_model") == inputs.get("strength_clip") == 0):
+                    node_params = {**params, "style_lora": inputs["lora_name"]}
 
         for key in param_keys:
             if key not in node_params:
