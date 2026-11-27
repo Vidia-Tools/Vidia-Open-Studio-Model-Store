@@ -350,8 +350,13 @@ def _outpaint_comparison_is_false(graph, condition):
         node = graph.get(link[0], {})
         return node.get("inputs", {}) if node.get("class_type") == class_type else {}
 
-    gate = linked_inputs(condition, "LogicGateAnd")
-    for widget in ("input1", "input2"):
+    gate = linked_inputs(condition, "ImpactLogicalOperators")
+    if gate.get("operator") == "and":
+        widgets = ("bool_a", "bool_b")
+    else:
+        gate = linked_inputs(condition, "LogicGateAnd")
+        widgets = ("input1", "input2")
+    for widget in widgets:
         compare = linked_inputs(gate.get(widget), "easy compare")
         if compare.get("comparison") == "a > b":
             a = linked_inputs(compare.get("a"), "easy int").get("value")
